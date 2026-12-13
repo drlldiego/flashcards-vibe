@@ -27,7 +27,7 @@ No `localStorage` do browser. Não há sincronização entre dispositivos e limp
 
 Não precisa de servidor: basta abrir o `index.html` no browser (duplo clique).
 
-Se preferires servir por HTTP (por exemplo, para testar o modo offline em `localhost`), usa uma destas opções:
+Se preferires servir por HTTP, usa uma destas opções:
 
 ```bash
 npx serve .
