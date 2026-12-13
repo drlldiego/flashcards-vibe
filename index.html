@@ -45,6 +45,7 @@
       </div>
       <h1 id="deck-title"></h1>
       <p id="deck-stats" class="muted"></p>
+      <div id="deck-progress"></div>
       <div class="row">
         <button type="button" id="btn-study">Estudar</button>
         <button type="button" class="ghost" id="btn-drill" title="Todos os cartões marcados &quot;para rever&quot;, sem alterar o agendamento">Treinar "para rever"</button>
@@ -85,6 +86,7 @@
           <button type="button" class="ghost" id="btn-reshuffle" title="Baralhar os cartões que faltam (tecla S)">Baralhar</button>
         </div>
       </div>
+      <div class="session-bar" aria-hidden="true"><span id="session-fill"></span></div>
       <div id="study-active">
         <p id="study-notice" class="notice" role="status" hidden></p>
         <div class="flip-card" id="study-card" role="button" tabindex="0" aria-live="polite" aria-label="Cartão: clica para virar">

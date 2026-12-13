@@ -63,6 +63,25 @@ label { display: block; margin-bottom: .75rem; font-weight: 600; font-size: .9re
 .segmented.filter span { opacity: .75; font-size: .8rem; }
 .card-actions { display: flex; flex-direction: column; align-items: flex-end; gap: .5rem; }
 .list li.is-known { border-left: 4px solid var(--known); }
+/* Progresso do baralho */
+.progress-wrap { margin: .5rem 0; }
+.progress-head { display: flex; justify-content: space-between; font-size: .85rem; margin-bottom: .25rem; }
+.progress { display: flex; height: 10px; border-radius: 99px; overflow: hidden; background: var(--border); }
+.progress span { height: 100%; transition: width .3s ease; }
+.p-known { background: var(--known); }
+.p-studied { background: var(--g3); }
+.p-new { background: color-mix(in srgb, var(--muted) 35%, var(--border)); }
+.legend { display: flex; flex-wrap: wrap; gap: .25rem 1rem; font-size: .8rem; color: var(--muted); margin-top: .35rem; }
+.legend span::before { content: ""; display: inline-block; width: .7rem; height: .7rem; border-radius: 3px; margin-right: .35rem; vertical-align: -1px; }
+.l-known::before { background: var(--known); }
+.l-studied::before { background: var(--g3); }
+.l-new::before { background: color-mix(in srgb, var(--muted) 35%, var(--border)); }
+#deck-progress .progress { height: 14px; }
+.list .info .progress-wrap { max-width: 22rem; }
+/* Progresso da sessão de estudo */
+.session-bar { height: 4px; background: var(--border); border-radius: 99px; overflow: hidden; margin-top: .75rem; }
+.session-bar span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s ease; }
+
 label.check { display: inline-flex; align-items: center; gap: .45rem; font-weight: normal; font-size: .9rem; margin: .75rem 0 0; cursor: pointer; }
 label.check input { width: auto; margin: 0; accent-color: var(--accent); }
 .notice { background: color-mix(in srgb, var(--accent) 12%, var(--panel)); border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));

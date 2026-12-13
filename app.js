@@ -109,11 +109,43 @@ function deckStats(deckId) {
   const cards = all.filter((c) => !isKnown(c)); // os conhecidos saem da rotação de estudo
   const nNew = cards.filter(isNew).length;
   const due = cards.filter((c) => !isNew(c) && c.due <= limit).length;
-  return { total: all.length, known, toReview: all.length - known, new: nNew, due, newToday: Math.min(nNew, NEW_PER_SESSION) };
+  return { total: all.length, known, toReview: all.length - known, studied: all.length - known - nNew,
+    new: nNew, due, newToday: Math.min(nNew, NEW_PER_SESSION) };
 }
 
 function getDeck(id) { return state.decks.find((d) => d.id === id); }
 function getCard(id) { return state.cards.find((c) => c.id === id); }
+
+/* ---------- Barra de progresso do baralho ---------- */
+// Três segmentos: conhecidos · já estudados (ainda "para rever") · nunca estudados.
+const pct = (n, total) => (total ? Math.round((n / total) * 100) : 0);
+
+function progressBar(s, withLegend) {
+  const knownPct = pct(s.known, s.total);
+  const bar = el('div', { className: 'progress' });
+  bar.setAttribute('role', 'progressbar');
+  bar.setAttribute('aria-valuemin', '0');
+  bar.setAttribute('aria-valuemax', '100');
+  bar.setAttribute('aria-valuenow', String(knownPct));
+  bar.setAttribute('aria-label', `${knownPct}% dos cartões conhecidos`);
+  for (const [cls, n, label] of [['p-known', s.known, 'conhecidos'], ['p-studied', s.studied, 'já estudados'], ['p-new', s.new, 'nunca estudados']]) {
+    if (!n) continue;
+    const seg = el('span', { className: cls, title: `${n} ${label}` });
+    seg.style.width = (n / s.total) * 100 + '%';
+    bar.append(seg);
+  }
+  const head = el('div', { className: 'progress-head' },
+    el('strong', { textContent: `${knownPct}% conhecidos` }),
+    el('span', { className: 'muted', textContent: `${s.known} de ${s.total}` }));
+  const wrap = el('div', { className: 'progress-wrap' }, head, bar);
+  if (withLegend) {
+    wrap.append(el('div', { className: 'legend' },
+      el('span', { className: 'l-known', textContent: `Conhecidos ${s.known}` }),
+      el('span', { className: 'l-studied', textContent: `Já estudados ${s.studied}` }),
+      el('span', { className: 'l-new', textContent: `Nunca estudados ${s.new}` })));
+  }
+  return wrap;
+}
 
 /* ---------- Vista: baralhos ---------- */
 function renderDecks() {
@@ -135,7 +167,7 @@ function renderDecks() {
     openBtn.addEventListener('click', () => openDeck(deck.id));
 
     list.append(el('li', {},
-      el('div', { className: 'info' }, el('div', { className: 'title', textContent: deck.name }), sub),
+      el('div', { className: 'info' }, el('div', { className: 'title', textContent: deck.name }), sub, s.total ? progressBar(s, false) : null),
       el('div', { className: 'row' }, openBtn, studyBtn)));
   }
   show('decks');
@@ -170,6 +202,7 @@ function renderDeck() {
   $('#deck-title').textContent = deck.name;
   $('#deck-stats').textContent = `${s.total} cartões · ${s.toReview} para rever · ${s.known} conhecidos · ${s.due} pendentes hoje · ${s.new} novos`;
   $('#study-hint').textContent = studyHint(s);
+  $('#deck-progress').replaceChildren(s.total ? progressBar(s, true) : '');
   $('#opt-shuffle').checked = !!deck.shuffle;
   if (s.total > 0) showDeckNotice('');
   for (const b of document.querySelectorAll('#card-filter button')) {
@@ -478,6 +511,7 @@ function showNext() {
   $('#flip-hint').hidden = false;
   $('#grade-buttons').hidden = true;
   $('#study-progress').textContent = `${session.done} / ${session.total}` + (session.cram ? ' · revisão livre' : '');
+  $('#session-fill').style.width = pct(session.done, session.total) + '%';
   el.focus({ preventScroll: true });
 }
 
@@ -518,6 +552,7 @@ function finishStudy() {
   $('#study-active').hidden = true;
   $('#study-done').hidden = false;
   $('#study-progress').textContent = '';
+  $('#session-fill').style.width = '100%';
   const s = session;
   $('#study-summary').textContent = s
     ? `Reviste ${s.done} cartões` + (s.again ? `, com ${s.again} repetições.` : '.') + (s.cram ? ' (Revisão livre: agendamento não alterado.)' : '')
