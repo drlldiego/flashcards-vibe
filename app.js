@@ -53,7 +53,7 @@ function show(view) {
 }
 
 /* ---------- Agendamento (SM-2 simplificado) ---------- */
-// grade: 0 = De novo, 1 = Difícil, 2 = Bom, 3 = Fácil
+// grade: 0 = Não sabia, 1 = Difícil, 2 = Bom, 3 = Fácil
 function nextState(card, grade, now = Date.now()) {
   let { interval = 0, ease = 2.5, reps = 0, lapses = 0 } = card;
 
@@ -78,7 +78,7 @@ function nextState(card, grade, now = Date.now()) {
 }
 
 function formatInterval(card, grade) {
-  if (grade === 0) return '10 min';
+  if (grade === 0) return 'repete já';
   const d = nextState(card, grade).interval;
   if (d < 30) return d === 1 ? '1 dia' : `${d} dias`;
   if (d < 365) { const m = Math.round(d / 30); return m === 1 ? '1 mês' : `${m} meses`; }
@@ -585,7 +585,7 @@ function renderSummary() {
   $('#study-done-title').textContent = s.complete ? 'Sessão concluída' : 'Sessão terminada';
   $('#study-summary').textContent =
     `Respondeste ${s.done} de ${s.total} ${s.total === 1 ? 'cartão' : 'cartões'}`
-    + (s.again ? ` · ${s.again}× "De novo"` : '')
+    + (s.again ? ` · ${s.again}× "Não sabia"` : '')
     + (s.cram ? ' · revisão livre (datas de revisão não alteradas)' : '') + '.';
   $('#sum-known').textContent = known.length;
   $('#sum-review').textContent = review.length;

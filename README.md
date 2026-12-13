@@ -6,7 +6,7 @@ App web de flashcards com repetição espaçada. 100% estática (HTML/CSS/JS, se
 
 - Baralho de exemplo com 10 cartões (SQL Server), criado na primeira visita; o conteúdo está em `deck-exemplo.js`
 - Baralhos e cartões (criar, editar, apagar, procurar)
-- Estudo com repetição espaçada (SM-2 simplificado): **De novo / Difícil / Bom / Fácil**, com o próximo intervalo visível em cada botão
+- Estudo com repetição espaçada (SM-2 simplificado): **Não sabia / Difícil / Bom / Fácil** ("Não sabia" = erraste; o cartão volta ainda na mesma sessão), com o próximo intervalo visível em cada botão
 - Até 20 cartões novos por sessão + todos os que estão para rever hoje
 - Cada cartão pode ser marcado como **conhecido** ou **para rever** (na lista ou durante o estudo, tecla `K`). Os conhecidos saem da sessão "Estudar" e a lista pode ser filtrada por estado
 - "Treinar \"para rever\"" e "Rever todos": revisões livres que não mexem no agendamento
