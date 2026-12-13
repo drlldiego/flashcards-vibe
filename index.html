@@ -31,7 +31,7 @@
       </form>
       <p id="decks-empty" class="muted">Ainda não tens baralhos. Cria o primeiro acima.</p>
       <ul id="deck-list" class="list"></ul>
-      <p class="muted small">Cartões marcados como <strong>conhecidos</strong> saem da sessão "Estudar" até voltares a marcá-los "para rever". Os dados ficam guardados só neste browser. Exporta um backup de vez em quando.</p>
+      <p class="muted small">Os dados ficam guardados só neste browser. Exporta um backup de vez em quando.</p>
     </section>
 
     <!-- Detalhe de um baralho -->
@@ -50,6 +50,8 @@
         <button type="button" class="ghost" id="btn-drill" title="Todos os cartões marcados &quot;para rever&quot;, sem alterar o agendamento">Treinar "para rever"</button>
         <button type="button" class="ghost" id="btn-cram" title="Todos os cartões, incluindo os conhecidos, sem alterar o agendamento">Rever todos</button>
       </div>
+      <p id="study-hint" class="muted small"></p>
+      <p id="deck-notice" class="notice" role="status" hidden></p>
 
       <form id="form-card" class="panel">
         <h2 id="card-form-title">Novo cartão</h2>
@@ -80,6 +82,7 @@
         <span id="study-progress" class="muted"></span>
       </div>
       <div id="study-active">
+        <p id="study-notice" class="notice" role="status" hidden></p>
         <div class="flip-card" id="study-card" role="button" tabindex="0" aria-live="polite" aria-label="Cartão: clica para virar">
           <div class="flip-inner">
             <div class="face face-front"><span class="face-label">Frente</span><div id="study-front" class="face-text"></div></div>

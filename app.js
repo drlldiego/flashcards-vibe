@@ -129,7 +129,7 @@ function renderDecks() {
       el('span', { className: 'badge new', textContent: `${s.new} novos` }),
       el('span', { className: 'badge known', textContent: `${s.known} conhecidos` }),
       `${s.total} cartões`);
-    const studyBtn = el('button', { type: 'button', textContent: 'Estudar', disabled: s.due + s.newToday === 0 });
+    const studyBtn = el('button', { type: 'button', textContent: 'Estudar' });
     studyBtn.addEventListener('click', () => startStudy(deck.id));
     const openBtn = el('button', { type: 'button', className: 'ghost', textContent: 'Abrir' });
     openBtn.addEventListener('click', () => openDeck(deck.id));
@@ -158,6 +158,7 @@ function openDeck(id) {
   resetCardForm();
   $('#card-search').value = '';
   listFilter = 'all';
+  showDeckNotice('');
   renderDeck();
   show('deck');
 }
@@ -168,15 +169,29 @@ function renderDeck() {
   const s = deckStats(deck.id);
   $('#deck-title').textContent = deck.name;
   $('#deck-stats').textContent = `${s.total} cartões · ${s.toReview} para rever · ${s.known} conhecidos · ${s.due} pendentes hoje · ${s.new} novos`;
-  $('#btn-study').disabled = s.due + s.newToday === 0;
-  $('#btn-drill').disabled = s.toReview === 0;
-  $('#btn-cram').disabled = s.total === 0;
+  $('#study-hint').textContent = studyHint(s);
+  if (s.total > 0) showDeckNotice('');
   for (const b of document.querySelectorAll('#card-filter button')) {
     const n = { all: s.total, review: s.toReview, known: s.known }[b.dataset.filter];
     b.querySelector('span').textContent = n;
     b.setAttribute('aria-pressed', b.dataset.filter === listFilter);
   }
   renderCardList();
+}
+
+// Explica o que o botão "Estudar" vai fazer, para nunca parecer que não funciona.
+function studyHint(s) {
+  if (s.total === 0) return 'Adiciona cartões para começar a estudar.';
+  const n = s.due + s.newToday;
+  if (n > 0) return `"Estudar" mostra ${n} ${n === 1 ? 'cartão' : 'cartões'}: ${s.due} ${s.due === 1 ? 'pendente' : 'pendentes'} hoje e ${s.newToday} ${s.newToday === 1 ? 'novo' : 'novos'}.`;
+  if (s.toReview === 0) return 'Todos os cartões estão marcados como conhecidos. "Estudar" faz uma revisão livre de todos.';
+  return 'Nada pendente para hoje. "Estudar" faz uma revisão livre de todos os cartões.';
+}
+
+function showDeckNotice(text) {
+  const n = $('#deck-notice');
+  n.textContent = text;
+  n.hidden = !text;
 }
 
 function describeDue(c) {
@@ -397,7 +412,7 @@ function shuffle(arr) {
 // Em 'drill' e 'all' o agendamento não é alterado.
 function startStudy(deckId, mode = 'srs') {
   currentDeckId = deckId;
-  const cram = mode !== 'srs';
+  let cram = mode !== 'srs';
   const all = deckCards(deckId);
   const cards = mode === 'all' ? all : all.filter((c) => !isKnown(c));
   let queue;
@@ -409,7 +424,28 @@ function startStudy(deckId, mode = 'srs') {
     const fresh = cards.filter(isNew).sort((a, b) => a.created - b.created).slice(0, NEW_PER_SESSION);
     queue = [...due, ...fresh].map((c) => c.id);
   }
-  if (queue.length === 0) return;
+  // Nunca falhar em silêncio: sem cartões, explica; sem nada pendente, faz revisão livre de todos.
+  let notice = '';
+  if (all.length === 0) {
+    openDeck(deckId);
+    showDeckNotice('Este baralho ainda não tem cartões. Adiciona alguns abaixo para poderes estudar.');
+    $('#card-front').focus();
+    return;
+  }
+  if (queue.length === 0) {
+    notice = mode === 'drill'
+      ? 'Não há cartões marcados "para rever". A mostrar todos os cartões em revisão livre.'
+      : all.every(isKnown)
+        ? 'Todos os cartões estão marcados como conhecidos. A mostrar todos em revisão livre.'
+        : 'Não há cartões pendentes para hoje. A mostrar todos os cartões em revisão livre.';
+    mode = 'all';
+    cram = true;
+    queue = shuffle(all.map((c) => c.id));
+  }
+  if (cram && !notice) notice = 'Revisão livre: as tuas respostas não alteram as datas de revisão.';
+  else if (notice) notice += ' As tuas respostas não alteram as datas de revisão.';
+  $('#study-notice').textContent = notice;
+  $('#study-notice').hidden = !notice;
   session = { deckId, cram, queue, total: queue.length, done: 0, again: 0, flipped: false };
   $('#study-active').hidden = false;
   $('#study-done').hidden = true;

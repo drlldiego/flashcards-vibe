@@ -63,6 +63,8 @@ label { display: block; margin-bottom: .75rem; font-weight: 600; font-size: .9re
 .segmented.filter span { opacity: .75; font-size: .8rem; }
 .card-actions { display: flex; flex-direction: column; align-items: flex-end; gap: .5rem; }
 .list li.is-known { border-left: 4px solid var(--known); }
+.notice { background: color-mix(in srgb, var(--accent) 12%, var(--panel)); border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
+  border-radius: 8px; padding: .6rem .9rem; margin: .75rem 0; font-size: .9rem; }
 .study-status { display: flex; justify-content: center; margin: -.25rem 0 1rem; }
 li.editing { outline: 2px solid var(--accent); }
 
