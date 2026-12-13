@@ -105,10 +105,21 @@
         </div>
         <p class="muted small center">Teclas: <kbd>Espaço</kbd> ou clique virar · <kbd>1</kbd>–<kbd>4</kbd> avaliar · <kbd>K</kbd> conhecido / para rever · <kbd>S</kbd> baralhar</p>
       </div>
-      <div id="study-done" class="panel center" hidden>
-        <h2>Sessão concluída</h2>
-        <p id="study-summary"></p>
-        <button type="button" data-nav="deck">Voltar ao baralho</button>
+      <div id="study-done" class="panel summary" hidden>
+        <h2 id="study-done-title" class="center">Sessão concluída</h2>
+        <p id="study-summary" class="muted center"></p>
+        <div class="tiles">
+          <div class="tile t-known"><strong id="sum-known">0</strong><span>Conhecidos</span></div>
+          <div class="tile t-review"><strong id="sum-review">0</strong><span>Para rever</span></div>
+        </div>
+        <div id="sum-bar" class="progress" role="progressbar" aria-label="Cartões conhecidos nesta sessão" aria-valuemin="0" aria-valuemax="100"></div>
+        <details id="sum-review-list" open><summary></summary><ul class="list"></ul></details>
+        <details id="sum-known-list"><summary></summary><ul class="list"></ul></details>
+        <div class="row summary-actions">
+          <button type="button" id="btn-restart">Recomeçar</button>
+          <button type="button" class="ghost" id="btn-restart-review" hidden></button>
+          <button type="button" class="ghost" data-nav="deck">Voltar ao baralho</button>
+        </div>
       </div>
     </section>
   </main>

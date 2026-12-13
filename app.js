@@ -477,12 +477,20 @@ function startStudy(deckId, mode = 'srs') {
     cram = true;
     queue = [...all].sort(byCreated).map((c) => c.id);
   }
+  beginSession(deckId, queue, cram, notice);
+}
+
+// Arranca uma sessão com uma lista concreta de cartões (usada também pelo "Recomeçar").
+function beginSession(deckId, ids, cram, notice = '') {
+  const queue = [...ids];
   if (getDeck(deckId).shuffle) shuffle(queue);
   if (cram && !notice) notice = 'Revisão livre: as tuas respostas não alteram as datas de revisão.';
   else if (notice) notice += ' As tuas respostas não alteram as datas de revisão.';
   $('#study-notice').textContent = notice;
   $('#study-notice').hidden = !notice;
-  session = { deckId, cram, queue, total: queue.length, done: 0, again: 0, flipped: false };
+  session = { deckId, cram, cardIds: [...ids], queue, total: queue.length, done: 0, again: 0, flipped: false };
+  $('#btn-stop').hidden = false;
+  $('#btn-reshuffle').hidden = false;
   $('#study-active').hidden = false;
   $('#study-done').hidden = true;
   show('study');
@@ -548,17 +556,86 @@ function grade(g) {
   showNext();
 }
 
+/* ---------- Resumo do fim da sessão ---------- */
+let lastSession = null; // { deckId, cardIds, cram, done, again, total, complete }
+
 function finishStudy() {
+  const s = session;
+  session = null;
+  if (!s) return;
+  lastSession = { deckId: s.deckId, cardIds: s.cardIds, cram: s.cram, done: s.done, again: s.again,
+    total: s.total, complete: s.queue.length === 0 };
   $('#study-active').hidden = true;
   $('#study-done').hidden = false;
+  $('#btn-stop').hidden = true;
+  $('#btn-reshuffle').hidden = true;
   $('#study-progress').textContent = '';
-  $('#session-fill').style.width = '100%';
-  const s = session;
-  $('#study-summary').textContent = s
-    ? `Reviste ${s.done} cartões` + (s.again ? `, com ${s.again} repetições.` : '.') + (s.cram ? ' (Revisão livre: agendamento não alterado.)' : '')
-    : '';
-  session = null;
+  $('#session-fill').style.width = pct(s.done, s.total) + '%';
+  renderSummary();
+  $('#btn-restart').focus();
 }
+
+function renderSummary() {
+  const s = lastSession;
+  if (!s) return;
+  const cards = s.cardIds.map(getCard).filter(Boolean);
+  const known = cards.filter(isKnown);
+  const review = cards.filter((c) => !isKnown(c));
+
+  $('#study-done-title').textContent = s.complete ? 'Sessão concluída' : 'Sessão terminada';
+  $('#study-summary').textContent =
+    `Respondeste ${s.done} de ${s.total} ${s.total === 1 ? 'cartão' : 'cartões'}`
+    + (s.again ? ` · ${s.again}× "De novo"` : '')
+    + (s.cram ? ' · revisão livre (datas de revisão não alteradas)' : '') + '.';
+  $('#sum-known').textContent = known.length;
+  $('#sum-review').textContent = review.length;
+
+  const bar = $('#sum-bar');
+  bar.replaceChildren();
+  for (const [cls, n] of [['p-known', known.length], ['p-review', review.length]]) {
+    if (!n) continue;
+    const seg = el('span', { className: cls });
+    seg.style.width = (n / cards.length) * 100 + '%';
+    bar.append(seg);
+  }
+  bar.setAttribute('aria-valuenow', String(pct(known.length, cards.length)));
+
+  fillSummaryList('#sum-review-list', 'Para rever', review);
+  fillSummaryList('#sum-known-list', 'Conhecidos', known);
+
+  const btn = $('#btn-restart-review');
+  btn.hidden = review.length === 0 || review.length === cards.length;
+  btn.textContent = `Rever só os "para rever" (${review.length})`;
+}
+
+function fillSummaryList(sel, label, cards) {
+  const box = $(sel);
+  box.hidden = cards.length === 0;
+  box.querySelector('summary').textContent = `${label} (${cards.length})`;
+  const ul = box.querySelector('ul');
+  ul.replaceChildren();
+  for (const c of cards) {
+    ul.append(el('li', { className: isKnown(c) ? 'is-known' : '' },
+      el('div', { className: 'info' },
+        el('div', { className: 'title', textContent: c.front }),
+        el('div', { className: 'sub', textContent: c.back })),
+      statusToggle(c, renderSummary)));
+  }
+}
+
+function restart(onlyReview) {
+  const s = lastSession;
+  if (!s) return;
+  let ids = s.cardIds.filter((id) => getCard(id));
+  if (onlyReview) ids = ids.filter((id) => !isKnown(getCard(id)));
+  if (ids.length === 0) return openDeck(s.deckId);
+  // Em "Estudar" as datas já foram atualizadas: repetir os mesmos cartões é sempre revisão livre.
+  const notice = s.cram ? '' : `A repetir os mesmos ${ids.length === 1 ? 'cartão' : ids.length + ' cartões'} em revisão livre.`;
+  beginSession(s.deckId, ids, true, notice);
+}
+
+$('#btn-restart').addEventListener('click', () => restart(false));
+$('#btn-restart-review').addEventListener('click', () => restart(true));
 
 $('#study-card').addEventListener('click', flip);
 $('#grade-buttons').addEventListener('click', (e) => {
@@ -583,7 +660,10 @@ $('#btn-reshuffle').addEventListener('click', reshuffleSession);
 $('#btn-study').addEventListener('click', () => startStudy(currentDeckId, 'srs'));
 $('#btn-drill').addEventListener('click', () => startStudy(currentDeckId, 'drill'));
 $('#btn-cram').addEventListener('click', () => startStudy(currentDeckId, 'all'));
-$('#btn-stop').addEventListener('click', () => { session = null; openDeck(currentDeckId); });
+$('#btn-stop').addEventListener('click', () => {
+  if (session && session.done + session.again > 0) finishStudy();
+  else { session = null; openDeck(currentDeckId); }
+});
 
 document.addEventListener('keydown', (e) => {
   if ($('#view-study').hidden || !session) return;
