@@ -374,32 +374,42 @@ function showNext() {
     if (session && session.queue.length) { session.queue.shift(); return showNext(); }
     return finishStudy();
   }
-  session.flipped = false;
+  session.flipped = false;   // a mostrar o verso?
+  session.revealed = false;  // já viu o verso pelo menos uma vez? (mostra os botões de avaliação)
+
+  // Volta à frente sem animação, para não se ver o verso do cartão seguinte a rodar.
+  const el = $('#study-card');
+  el.classList.add('no-anim');
+  el.classList.remove('flipped');
+  void el.offsetWidth;
+  el.classList.remove('no-anim');
+
   $('#study-front').textContent = card.front;
   $('#study-back').textContent = card.back;
-  $('#study-back').hidden = true;
-  $('#study-sep').hidden = true;
-  $('#btn-flip').hidden = false;
+  $('#flip-hint').hidden = false;
   $('#grade-buttons').hidden = true;
   $('#study-progress').textContent = `${session.done} / ${session.total}` + (session.cram ? ' · revisão livre' : '');
-  $('#btn-flip').focus({ preventScroll: true });
+  el.focus({ preventScroll: true });
 }
 
+// Vira o cartão nos dois sentidos: frente → verso → frente…
 function flip() {
-  if (!session || session.flipped) return;
-  session.flipped = true;
-  const card = getCard(session.queue[0]);
-  $('#study-back').hidden = false;
-  $('#study-sep').hidden = false;
-  $('#btn-flip').hidden = true;
-  $('#grade-buttons').hidden = false;
-  for (const b of document.querySelectorAll('#grade-buttons button')) {
-    b.querySelector('small').textContent = session.cram ? '' : formatInterval(card, Number(b.dataset.grade));
+  if (!session) return;
+  session.flipped = !session.flipped;
+  $('#study-card').classList.toggle('flipped', session.flipped);
+  if (session.flipped && !session.revealed) {
+    session.revealed = true;
+    const card = getCard(session.queue[0]);
+    $('#flip-hint').hidden = true;
+    $('#grade-buttons').hidden = false;
+    for (const b of document.querySelectorAll('#grade-buttons button')) {
+      b.querySelector('small').textContent = session.cram ? '' : formatInterval(card, Number(b.dataset.grade));
+    }
   }
 }
 
 function grade(g) {
-  if (!session || !session.flipped) return;
+  if (!session || !session.revealed) return;
   const id = session.queue.shift();
   const card = getCard(id);
   if (card && !session.cram) {
@@ -421,7 +431,7 @@ function finishStudy() {
   session = null;
 }
 
-$('#btn-flip').addEventListener('click', flip);
+$('#study-card').addEventListener('click', flip);
 $('#grade-buttons').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-grade]');
   if (b) grade(Number(b.dataset.grade));
@@ -433,8 +443,11 @@ $('#btn-stop').addEventListener('click', () => { session = null; openDeck(curren
 document.addEventListener('keydown', (e) => {
   if ($('#view-study').hidden || !session) return;
   if (e.target.matches('input, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
-  if ((e.key === ' ' || e.key === 'Enter') && !session.flipped) { e.preventDefault(); flip(); }
-  else if (session.flipped && ['1', '2', '3', '4'].includes(e.key)) { e.preventDefault(); grade(Number(e.key) - 1); }
+  if (e.key === ' ' || e.key === 'Enter') {
+    if (e.target.matches('button')) return; // num botão, Enter/Espaço ativam esse botão
+    e.preventDefault(); flip();
+  }
+  else if (session.revealed && ['1', '2', '3', '4'].includes(e.key)) { e.preventDefault(); grade(Number(e.key) - 1); }
 });
 
 /* ---------- Navegação ---------- */

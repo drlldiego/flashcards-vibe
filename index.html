@@ -74,19 +74,20 @@
         <span id="study-progress" class="muted"></span>
       </div>
       <div id="study-active">
-        <div class="study-card" id="study-card">
-          <div id="study-front" class="face"></div>
-          <hr id="study-sep" hidden>
-          <div id="study-back" class="face" hidden></div>
+        <div class="flip-card" id="study-card" role="button" tabindex="0" aria-live="polite" aria-label="Cartão: clica para virar">
+          <div class="flip-inner">
+            <div class="face face-front"><span class="face-label">Frente</span><div id="study-front" class="face-text"></div></div>
+            <div class="face face-back"><span class="face-label">Verso</span><div id="study-back" class="face-text"></div></div>
+          </div>
         </div>
-        <button type="button" id="btn-flip" class="wide">Mostrar resposta <kbd>Espaço</kbd></button>
+        <p id="flip-hint" class="muted center">Clica no cartão para o virar</p>
         <div id="grade-buttons" class="grades" hidden>
           <button type="button" data-grade="0" class="g0">De novo<small></small></button>
           <button type="button" data-grade="1" class="g1">Difícil<small></small></button>
           <button type="button" data-grade="2" class="g2">Bom<small></small></button>
           <button type="button" data-grade="3" class="g3">Fácil<small></small></button>
         </div>
-        <p class="muted small center">Teclas: <kbd>Espaço</kbd> virar · <kbd>1</kbd>–<kbd>4</kbd> avaliar</p>
+        <p class="muted small center">Teclas: <kbd>Espaço</kbd> ou clique virar · <kbd>1</kbd>–<kbd>4</kbd> avaliar</p>
       </div>
       <div id="study-done" class="panel center" hidden>
         <h2>Sessão concluída</h2>

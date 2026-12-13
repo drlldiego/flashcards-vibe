@@ -1,6 +1,6 @@
 // Service worker "network-first": usa sempre a versão mais recente quando há rede,
 // e a cópia em cache quando estás offline.
-const CACHE = 'flashcards-v2';
+const CACHE = 'flashcards-v3';
 const ASSETS = ['./', 'index.html', 'style.css', 'app.js', 'deck-exemplo.js', 'manifest.webmanifest', 'icon.svg'];
 
 self.addEventListener('install', (e) => {
