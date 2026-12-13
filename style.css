@@ -1,7 +1,7 @@
 :root {
   --bg: #f6f7fb; --fg: #1d2130; --muted: #6b7280; --panel: #fff; --border: #e3e5ec;
   --accent: #4f46e5; --accent-fg: #fff; --danger: #dc2626;
-  --g0: #dc2626; --g1: #d97706; --g2: #16a34a; --g3: #2563eb;
+  --known: #0d9488; --g0: #dc2626; --g1: #d97706; --g2: #16a34a; --g3: #2563eb;
   --radius: 12px;
   color-scheme: light dark;
 }
@@ -50,6 +50,20 @@ label { display: block; margin-bottom: .75rem; font-weight: 600; font-size: .9re
 .badge { display: inline-block; font-size: .75rem; padding: .05rem .5rem; border-radius: 99px; margin-right: .3rem; border: 1px solid var(--border); }
 .badge.due { background: var(--g2); color: #fff; border-color: transparent; }
 .badge.new { background: var(--g3); color: #fff; border-color: transparent; }
+.badge.known { background: var(--known); color: #fff; border-color: transparent; }
+
+/* Controlo segmentado (estado do cartão e filtro) */
+.segmented { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.segmented button { background: transparent; color: var(--fg); border: 0; border-radius: 0; padding: .35rem .75rem; font-size: .85rem; }
+.segmented button + button { border-left: 1px solid var(--border); }
+.segmented button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+.segmented .seg-known[aria-pressed="true"] { background: var(--known); color: #fff; }
+.segmented .seg-review[aria-pressed="true"] { background: var(--g1); color: #fff; }
+.segmented.filter { margin: 1rem 0 .5rem; }
+.segmented.filter span { opacity: .75; font-size: .8rem; }
+.card-actions { display: flex; flex-direction: column; align-items: flex-end; gap: .5rem; }
+.list li.is-known { border-left: 4px solid var(--known); }
+.study-status { display: flex; justify-content: center; margin: -.25rem 0 1rem; }
 li.editing { outline: 2px solid var(--accent); }
 
 /* Cartão com animação de virar (frente ↔ verso) */
@@ -74,5 +88,6 @@ li.editing { outline: 2px solid var(--accent); }
 
 @media (max-width: 480px) {
   .list li { flex-direction: column; align-items: stretch; }
+  .card-actions { align-items: flex-start; }
   .face { font-size: 1.15rem; min-height: 11rem; padding: 2rem 1rem 1.5rem; }
 }

@@ -8,7 +8,8 @@ App web de flashcards com repetição espaçada. 100% estática (HTML/CSS/JS, se
 - Baralhos e cartões (criar, editar, apagar, procurar)
 - Estudo com repetição espaçada (SM-2 simplificado): **De novo / Difícil / Bom / Fácil**, com o próximo intervalo visível em cada botão
 - Até 20 cartões novos por sessão + todos os que estão para rever hoje
-- "Rever todos": revisão livre que não mexe no agendamento
+- Cada cartão pode ser marcado como **conhecido** ou **para rever** (na lista ou durante o estudo, tecla `K`). Os conhecidos saem da sessão "Estudar" e a lista pode ser filtrada por estado
+- "Treinar \"para rever\"" e "Rever todos": revisões livres que não mexem no agendamento
 - Clicar no cartão vira-o (frente ↔ verso) com animação 3D
 - Atalhos: `Espaço` vira o cartão, `1`–`4` avalia, `Ctrl+Enter` guarda um cartão
 - Importação de CSV (`frente;verso`, aceita `;`, `,` ou tab, com aspas e várias linhas) — ver `exemplo.csv`

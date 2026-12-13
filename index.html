@@ -31,7 +31,7 @@
       </form>
       <p id="decks-empty" class="muted">Ainda não tens baralhos. Cria o primeiro acima.</p>
       <ul id="deck-list" class="list"></ul>
-      <p class="muted small">Os dados ficam guardados só neste browser. Exporta um backup de vez em quando.</p>
+      <p class="muted small">Cartões marcados como <strong>conhecidos</strong> saem da sessão "Estudar" até voltares a marcá-los "para rever". Os dados ficam guardados só neste browser. Exporta um backup de vez em quando.</p>
     </section>
 
     <!-- Detalhe de um baralho -->
@@ -47,7 +47,8 @@
       <p id="deck-stats" class="muted"></p>
       <div class="row">
         <button type="button" id="btn-study">Estudar</button>
-        <button type="button" class="ghost" id="btn-cram" title="Revê todos os cartões sem alterar o agendamento">Rever todos</button>
+        <button type="button" class="ghost" id="btn-drill" title="Todos os cartões marcados &quot;para rever&quot;, sem alterar o agendamento">Treinar "para rever"</button>
+        <button type="button" class="ghost" id="btn-cram" title="Todos os cartões, incluindo os conhecidos, sem alterar o agendamento">Rever todos</button>
       </div>
 
       <form id="form-card" class="panel">
@@ -63,6 +64,11 @@
         <p class="muted small">Ctrl+Enter guarda. CSV: uma linha por cartão, <code>frente;verso</code> (aceita <code>;</code>, <code>,</code> ou tab).</p>
       </form>
 
+      <div class="segmented filter" id="card-filter" role="group" aria-label="Filtrar cartões">
+        <button type="button" data-filter="all" aria-pressed="true">Todos <span></span></button>
+        <button type="button" data-filter="review" aria-pressed="false">Para rever <span></span></button>
+        <button type="button" data-filter="known" aria-pressed="false">Conhecidos <span></span></button>
+      </div>
       <input type="search" id="card-search" placeholder="Procurar cartões…" autocomplete="off">
       <ul id="card-list" class="list"></ul>
     </section>
@@ -80,6 +86,7 @@
             <div class="face face-back"><span class="face-label">Verso</span><div id="study-back" class="face-text"></div></div>
           </div>
         </div>
+        <div id="study-status" class="study-status"></div>
         <p id="flip-hint" class="muted center">Clica no cartão para o virar</p>
         <div id="grade-buttons" class="grades" hidden>
           <button type="button" data-grade="0" class="g0">De novo<small></small></button>
@@ -87,7 +94,7 @@
           <button type="button" data-grade="2" class="g2">Bom<small></small></button>
           <button type="button" data-grade="3" class="g3">Fácil<small></small></button>
         </div>
-        <p class="muted small center">Teclas: <kbd>Espaço</kbd> ou clique virar · <kbd>1</kbd>–<kbd>4</kbd> avaliar</p>
+        <p class="muted small center">Teclas: <kbd>Espaço</kbd> ou clique virar · <kbd>1</kbd>–<kbd>4</kbd> avaliar · <kbd>K</kbd> conhecido / para rever</p>
       </div>
       <div id="study-done" class="panel center" hidden>
         <h2>Sessão concluída</h2>

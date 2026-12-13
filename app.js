@@ -9,6 +9,7 @@ const NEW_PER_SESSION = 20;
 let state = load();
 let currentDeckId = null;
 let editingCardId = null;
+let listFilter = 'all'; // all | review | known
 let session = null;
 
 function emptyState() { return { version: 1, decks: [], cards: [] }; }
@@ -85,6 +86,13 @@ function formatInterval(card, grade) {
 }
 
 const isNew = (c) => !c.lastReview;
+// Marca manual do utilizador: 'known' (conhecido) ou 'review' (para rever, por omissão).
+const isKnown = (c) => c.status === 'known';
+
+function setStatus(card, status) {
+  card.status = status;
+  save();
+}
 
 function endOfToday() {
   const d = new Date();
@@ -96,10 +104,12 @@ function deckCards(deckId) { return state.cards.filter((c) => c.deckId === deckI
 
 function deckStats(deckId) {
   const limit = endOfToday();
-  const cards = deckCards(deckId);
+  const all = deckCards(deckId);
+  const known = all.filter(isKnown).length;
+  const cards = all.filter((c) => !isKnown(c)); // os conhecidos saem da rotação de estudo
   const nNew = cards.filter(isNew).length;
   const due = cards.filter((c) => !isNew(c) && c.due <= limit).length;
-  return { total: cards.length, new: nNew, due, newToday: Math.min(nNew, NEW_PER_SESSION) };
+  return { total: all.length, known, toReview: all.length - known, new: nNew, due, newToday: Math.min(nNew, NEW_PER_SESSION) };
 }
 
 function getDeck(id) { return state.decks.find((d) => d.id === id); }
@@ -115,11 +125,12 @@ function renderDecks() {
   for (const deck of decks) {
     const s = deckStats(deck.id);
     const sub = el('div', { className: 'sub' },
-      el('span', { className: 'badge due', textContent: `${s.due} para rever` }),
+      el('span', { className: 'badge due', textContent: `${s.due} pendentes` }),
       el('span', { className: 'badge new', textContent: `${s.new} novos` }),
+      el('span', { className: 'badge known', textContent: `${s.known} conhecidos` }),
       `${s.total} cartões`);
     const studyBtn = el('button', { type: 'button', textContent: 'Estudar', disabled: s.due + s.newToday === 0 });
-    studyBtn.addEventListener('click', () => startStudy(deck.id, false));
+    studyBtn.addEventListener('click', () => startStudy(deck.id));
     const openBtn = el('button', { type: 'button', className: 'ghost', textContent: 'Abrir' });
     openBtn.addEventListener('click', () => openDeck(deck.id));
 
@@ -146,6 +157,7 @@ function openDeck(id) {
   currentDeckId = id;
   resetCardForm();
   $('#card-search').value = '';
+  listFilter = 'all';
   renderDeck();
   show('deck');
 }
@@ -155,17 +167,42 @@ function renderDeck() {
   if (!deck) return renderDecks();
   const s = deckStats(deck.id);
   $('#deck-title').textContent = deck.name;
-  $('#deck-stats').textContent = `${s.total} cartões · ${s.due} para rever hoje · ${s.new} novos`;
+  $('#deck-stats').textContent = `${s.total} cartões · ${s.toReview} para rever · ${s.known} conhecidos · ${s.due} pendentes hoje · ${s.new} novos`;
   $('#btn-study').disabled = s.due + s.newToday === 0;
+  $('#btn-drill').disabled = s.toReview === 0;
   $('#btn-cram').disabled = s.total === 0;
+  for (const b of document.querySelectorAll('#card-filter button')) {
+    const n = { all: s.total, review: s.toReview, known: s.known }[b.dataset.filter];
+    b.querySelector('span').textContent = n;
+    b.setAttribute('aria-pressed', b.dataset.filter === listFilter);
+  }
   renderCardList();
 }
 
 function describeDue(c) {
+  if (isKnown(c)) return 'Fora do estudo (conhecido)';
   if (isNew(c)) return 'Novo';
   const days = Math.ceil((c.due - Date.now()) / DAY);
-  if (c.due <= endOfToday()) return 'Rever hoje';
-  return days === 1 ? 'Rever amanhã' : `Rever em ${days} dias`;
+  if (c.due <= endOfToday()) return 'Pendente hoje';
+  return days === 1 ? 'Próxima revisão amanhã' : `Próxima revisão em ${days} dias`;
+}
+
+// Controlo de dois estados: [Para rever] [Conhecido]
+function statusToggle(card, onChange) {
+  const wrap = el('div', { className: 'segmented' });
+  wrap.setAttribute('role', 'group');
+  wrap.setAttribute('aria-label', 'Estado do cartão');
+  for (const [value, label] of [['review', 'Para rever'], ['known', 'Conhecido']]) {
+    const b = el('button', { type: 'button', textContent: label, className: 'seg-' + value });
+    b.setAttribute('aria-pressed', (card.status || 'review') === value);
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setStatus(card, value);
+      onChange();
+    });
+    wrap.append(b);
+  }
+  return wrap;
 }
 
 function renderCardList() {
@@ -173,11 +210,13 @@ function renderCardList() {
   const list = $('#card-list');
   list.replaceChildren();
   const cards = deckCards(currentDeckId)
+    .filter((c) => listFilter === 'all' || (listFilter === 'known') === isKnown(c))
     .filter((c) => !q || c.front.toLowerCase().includes(q) || c.back.toLowerCase().includes(q))
     .sort((a, b) => b.created - a.created);
 
   if (cards.length === 0) {
-    list.append(el('p', { className: 'muted', textContent: q ? 'Nenhum cartão encontrado.' : 'Este baralho ainda não tem cartões.' }));
+    const empty = deckCards(currentDeckId).length === 0;
+    list.append(el('p', { className: 'muted', textContent: empty ? 'Este baralho ainda não tem cartões.' : 'Nenhum cartão encontrado.' }));
     return;
   }
   for (const c of cards) {
@@ -191,16 +230,22 @@ function renderCardList() {
       save();
       renderDeck();
     });
-    list.append(el('li', { className: c.id === editingCardId ? 'editing' : '' },
+    list.append(el('li', { className: (c.id === editingCardId ? 'editing ' : '') + (isKnown(c) ? 'is-known' : '') },
       el('div', { className: 'info' },
         el('div', { className: 'title', textContent: c.front }),
         el('div', { className: 'sub', textContent: c.back }),
         el('div', { className: 'sub', textContent: describeDue(c) })),
-      el('div', { className: 'row' }, editBtn, delBtn)));
+      el('div', { className: 'card-actions' }, statusToggle(c, renderDeck), el('div', { className: 'row' }, editBtn, delBtn))));
   }
 }
 
 $('#card-search').addEventListener('input', renderCardList);
+$('#card-filter').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-filter]');
+  if (!b) return;
+  listFilter = b.dataset.filter;
+  renderDeck();
+});
 
 function resetCardForm() {
   editingCardId = null;
@@ -225,7 +270,7 @@ function startEdit(id) {
 }
 
 function newCard(deckId, front, back) {
-  return { id: uid(), deckId, front, back, created: Date.now(), due: 0, interval: 0, ease: 2.5, reps: 0, lapses: 0, lastReview: null };
+  return { id: uid(), deckId, front, back, status: 'review', created: Date.now(), due: 0, interval: 0, ease: 2.5, reps: 0, lapses: 0, lastReview: null };
 }
 
 $('#form-card').addEventListener('submit', (e) => {
@@ -348,9 +393,13 @@ function shuffle(arr) {
   return arr;
 }
 
-function startStudy(deckId, cram) {
+// mode: 'srs' = repetição espaçada (só "para rever"); 'drill' = todos os "para rever"; 'all' = todos.
+// Em 'drill' e 'all' o agendamento não é alterado.
+function startStudy(deckId, mode = 'srs') {
   currentDeckId = deckId;
-  const cards = deckCards(deckId);
+  const cram = mode !== 'srs';
+  const all = deckCards(deckId);
+  const cards = mode === 'all' ? all : all.filter((c) => !isKnown(c));
   let queue;
   if (cram) {
     queue = shuffle(cards.map((c) => c.id));
@@ -386,10 +435,16 @@ function showNext() {
 
   $('#study-front').textContent = card.front;
   $('#study-back').textContent = card.back;
+  renderStudyStatus();
   $('#flip-hint').hidden = false;
   $('#grade-buttons').hidden = true;
   $('#study-progress').textContent = `${session.done} / ${session.total}` + (session.cram ? ' · revisão livre' : '');
   el.focus({ preventScroll: true });
+}
+
+function renderStudyStatus() {
+  const card = session && getCard(session.queue[0]);
+  if (card) $('#study-status').replaceChildren(statusToggle(card, renderStudyStatus));
 }
 
 // Vira o cartão nos dois sentidos: frente → verso → frente…
@@ -436,8 +491,9 @@ $('#grade-buttons').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-grade]');
   if (b) grade(Number(b.dataset.grade));
 });
-$('#btn-study').addEventListener('click', () => startStudy(currentDeckId, false));
-$('#btn-cram').addEventListener('click', () => startStudy(currentDeckId, true));
+$('#btn-study').addEventListener('click', () => startStudy(currentDeckId, 'srs'));
+$('#btn-drill').addEventListener('click', () => startStudy(currentDeckId, 'drill'));
+$('#btn-cram').addEventListener('click', () => startStudy(currentDeckId, 'all'));
 $('#btn-stop').addEventListener('click', () => { session = null; openDeck(currentDeckId); });
 
 document.addEventListener('keydown', (e) => {
@@ -448,6 +504,10 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault(); flip();
   }
   else if (session.revealed && ['1', '2', '3', '4'].includes(e.key)) { e.preventDefault(); grade(Number(e.key) - 1); }
+  else if (e.key.toLowerCase() === 'k') {
+    const card = getCard(session.queue[0]);
+    if (card) { setStatus(card, isKnown(card) ? 'review' : 'known'); renderStudyStatus(); }
+  }
 });
 
 /* ---------- Navegação ---------- */
