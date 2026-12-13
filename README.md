@@ -4,6 +4,7 @@ App web de flashcards com repetição espaçada. 100% estática (HTML/CSS/JS, se
 
 ## Funcionalidades
 
+- Baralho de exemplo com 10 cartões (SQL Server), criado na primeira visita; o conteúdo está em `deck-exemplo.js`
 - Baralhos e cartões (criar, editar, apagar, procurar)
 - Estudo com repetição espaçada (SM-2 simplificado): **De novo / Difícil / Bom / Fácil**, com o próximo intervalo visível em cada botão
 - Até 20 cartões novos por sessão + todos os que estão para rever hoje

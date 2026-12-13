@@ -333,7 +333,7 @@ $('#file-backup').addEventListener('change', async (e) => {
   try { data = JSON.parse(await file.text()); } catch { data = null; }
   if (!isValidState(data)) { alert('Ficheiro de backup inválido.'); return; }
   if (!confirm(`O backup tem ${data.decks.length} baralhos e ${data.cards.length} cartões.\nSubstituir TODOS os dados atuais?`)) return;
-  state = data;
+  state = { ...data, seeded: true };
   save();
   session = null;
   renderDecks();
@@ -447,6 +447,17 @@ document.addEventListener('click', (e) => {
 $('#go-home').addEventListener('click', () => { session = null; renderDecks(); });
 
 /* ---------- Arranque ---------- */
+// Cria o baralho de exemplo uma única vez (se o apagares, não volta a aparecer).
+function seedSampleDeck() {
+  if (state.seeded || typeof SAMPLE_DECK === 'undefined') return;
+  const deck = { id: uid(), name: SAMPLE_DECK.name, created: Date.now() };
+  state.decks.push(deck);
+  for (const c of SAMPLE_DECK.cards) state.cards.push(newCard(deck.id, c.front, c.back));
+  state.seeded = true;
+  save();
+}
+
+seedSampleDeck();
 renderDecks();
 if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
