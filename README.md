@@ -18,6 +18,7 @@ App web de flashcards com repetição espaçada. 100% estática (HTML/CSS/JS, se
 - Importação de CSV (`frente;verso`, aceita `;`, `,` ou tab, com aspas e várias linhas) — ver `exemplo.csv`
 - Backup/restauro em JSON
 - Funciona offline (service worker) e pode ser instalada como app (PWA)
+- Design responsivo: grelha de baralhos no desktop, botões de avaliação fixos em baixo no telemóvel
 - Modo escuro automático
 
 ## Onde ficam os dados

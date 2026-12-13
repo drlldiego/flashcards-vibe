@@ -2,10 +2,10 @@
 <html lang="pt-PT">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Flashcards</title>
   <meta name="description" content="Flashcards com repetição espaçada, a funcionar offline no browser.">
-  <meta name="theme-color" content="#4f46e5">
+  <meta name="theme-color" content="#6366f1">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="style.css">
@@ -14,51 +14,91 @@
 </head>
 <body>
   <header class="topbar">
-    <button class="brand" id="go-home" type="button">Flashcards</button>
-    <div class="row">
-      <button type="button" class="ghost" id="btn-export">Exportar backup</button>
-      <button type="button" class="ghost" id="btn-import">Importar backup</button>
-      <input type="file" id="file-backup" accept=".json,application/json" hidden>
+    <div class="topbar-inner">
+      <button class="brand" id="go-home" type="button" aria-label="Flashcards: página inicial">
+        <img src="icon.svg" alt="" width="32" height="32">
+        <span>Flashcards</span>
+      </button>
+      <div class="row tight">
+        <button type="button" class="ghost icon-btn" id="btn-export" title="Exportar backup (JSON)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg>
+          <span class="lbl">Exportar</span>
+        </button>
+        <button type="button" class="ghost icon-btn" id="btn-import" title="Importar backup (JSON)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m0 0L8 7m4-4 4 4M5 21h14"/></svg>
+          <span class="lbl">Importar</span>
+        </button>
+        <input type="file" id="file-backup" accept=".json,application/json" hidden>
+      </div>
     </div>
   </header>
 
   <main>
     <!-- Lista de baralhos -->
     <section id="view-decks">
-      <form id="form-deck" class="row">
-        <input id="deck-name" placeholder="Nome do novo baralho" required maxlength="80" autocomplete="off">
-        <button type="submit">Criar baralho</button>
+      <div class="hero">
+        <h1>Os teus baralhos</h1>
+        <p class="muted">Estuda com repetição espaçada. Tudo fica guardado no teu browser.</p>
+        <div id="home-stats" class="stats"></div>
+      </div>
+
+      <form id="form-deck" class="create">
+        <input id="deck-name" placeholder="Nome do novo baralho" required maxlength="80" autocomplete="off" aria-label="Nome do novo baralho">
+        <button type="submit">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          Criar baralho
+        </button>
       </form>
-      <p id="decks-empty" class="muted">Ainda não tens baralhos. Cria o primeiro acima.</p>
-      <ul id="deck-list" class="list"></ul>
-      <p class="muted small">Os dados ficam guardados só neste browser. Exporta um backup de vez em quando.</p>
+
+      <div id="decks-empty" class="empty">
+        <img src="icon.svg" alt="" width="64" height="64">
+        <h2>Ainda não tens baralhos</h2>
+        <p class="muted">Cria o primeiro acima e começa a adicionar cartões.</p>
+      </div>
+      <ul id="deck-list" class="deck-grid"></ul>
+      <p class="muted small footnote">Os dados ficam guardados só neste browser. Exporta um backup de vez em quando.</p>
     </section>
 
     <!-- Detalhe de um baralho -->
-    <section id="view-deck" hidden>
+    <section id="view-deck" class="narrow" hidden>
       <div class="row between">
-        <button type="button" class="ghost" data-nav="decks">← Baralhos</button>
-        <div class="row">
-          <button type="button" class="ghost" id="btn-rename">Renomear</button>
-          <button type="button" class="ghost danger" id="btn-delete-deck">Apagar baralho</button>
+        <button type="button" class="ghost back" data-nav="decks">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg> Baralhos
+        </button>
+        <div class="row tight">
+          <button type="button" class="ghost icon-btn" id="btn-rename" title="Renomear baralho">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/></svg>
+            <span class="lbl">Renomear</span>
+          </button>
+          <button type="button" class="ghost icon-btn danger" id="btn-delete-deck" title="Apagar baralho">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
+            <span class="lbl">Apagar</span>
+          </button>
         </div>
       </div>
-      <h1 id="deck-title"></h1>
-      <p id="deck-stats" class="muted"></p>
-      <div id="deck-progress"></div>
-      <div class="row">
-        <button type="button" id="btn-study">Estudar</button>
-        <button type="button" class="ghost" id="btn-drill" title="Todos os cartões marcados &quot;para rever&quot;, sem alterar o agendamento">Treinar "para rever"</button>
-        <button type="button" class="ghost" id="btn-cram" title="Todos os cartões, incluindo os conhecidos, sem alterar o agendamento">Rever todos</button>
+
+      <div class="panel deck-hero">
+        <h1 id="deck-title"></h1>
+        <div id="deck-stats" class="chips"></div>
+        <div id="deck-progress"></div>
+        <div class="row actions">
+          <button type="button" id="btn-study" class="big">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7V5z"/></svg> Estudar
+          </button>
+          <button type="button" class="ghost" id="btn-drill" title="Todos os cartões marcados &quot;para rever&quot;, sem alterar o agendamento">Treinar "para rever"</button>
+          <button type="button" class="ghost" id="btn-cram" title="Todos os cartões, incluindo os conhecidos, sem alterar o agendamento">Rever todos</button>
+        </div>
+        <label class="check"><input type="checkbox" id="opt-shuffle"> Baralhar os cartões ao estudar</label>
+        <p id="study-hint" class="muted small"></p>
+        <p id="deck-notice" class="notice" role="status" hidden></p>
       </div>
-      <label class="check"><input type="checkbox" id="opt-shuffle"> Baralhar os cartões ao estudar</label>
-      <p id="study-hint" class="muted small"></p>
-      <p id="deck-notice" class="notice" role="status" hidden></p>
 
       <form id="form-card" class="panel">
         <h2 id="card-form-title">Novo cartão</h2>
-        <label>Frente<textarea id="card-front" rows="3" required></textarea></label>
-        <label>Verso<textarea id="card-back" rows="3" required></textarea></label>
+        <div class="fields">
+          <label>Frente<textarea id="card-front" rows="3" required placeholder="Pergunta"></textarea></label>
+          <label>Verso<textarea id="card-back" rows="3" required placeholder="Resposta"></textarea></label>
+        </div>
         <div class="row">
           <button type="submit" id="btn-save-card">Adicionar</button>
           <button type="button" class="ghost" id="btn-cancel-edit" hidden>Cancelar</button>
@@ -68,25 +108,33 @@
         <p class="muted small">Ctrl+Enter guarda. CSV: uma linha por cartão, <code>frente;verso</code> (aceita <code>;</code>, <code>,</code> ou tab).</p>
       </form>
 
-      <div class="segmented filter" id="card-filter" role="group" aria-label="Filtrar cartões">
-        <button type="button" data-filter="all" aria-pressed="true">Todos <span></span></button>
-        <button type="button" data-filter="review" aria-pressed="false">Para rever <span></span></button>
-        <button type="button" data-filter="known" aria-pressed="false">Conhecidos <span></span></button>
+      <div class="toolbar">
+        <div class="segmented filter" id="card-filter" role="group" aria-label="Filtrar cartões">
+          <button type="button" data-filter="all" aria-pressed="true">Todos <span></span></button>
+          <button type="button" data-filter="review" aria-pressed="false">Para rever <span></span></button>
+          <button type="button" data-filter="known" aria-pressed="false">Conhecidos <span></span></button>
+        </div>
+        <input type="search" id="card-search" placeholder="Procurar cartões…" autocomplete="off" aria-label="Procurar cartões">
       </div>
-      <input type="search" id="card-search" placeholder="Procurar cartões…" autocomplete="off">
       <ul id="card-list" class="list"></ul>
     </section>
 
     <!-- Estudo -->
-    <section id="view-study" hidden>
+    <section id="view-study" class="narrow" hidden>
       <div class="row between">
-        <button type="button" class="ghost" id="btn-stop">← Terminar</button>
-        <div class="row">
-          <span id="study-progress" class="muted"></span>
-          <button type="button" class="ghost" id="btn-reshuffle" title="Baralhar os cartões que faltam (tecla S)">Baralhar</button>
+        <button type="button" class="ghost back" id="btn-stop">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg> Terminar
+        </button>
+        <div class="row tight">
+          <span id="study-progress" class="muted small"></span>
+          <button type="button" class="ghost icon-btn" id="btn-reshuffle" title="Baralhar os cartões que faltam (tecla S)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+            <span class="lbl">Baralhar</span>
+          </button>
         </div>
       </div>
       <div class="session-bar" aria-hidden="true"><span id="session-fill"></span></div>
+
       <div id="study-active">
         <p id="study-notice" class="notice" role="status" hidden></p>
         <div class="flip-card" id="study-card" role="button" tabindex="0" aria-live="polite" aria-label="Cartão: clica para virar">
@@ -97,15 +145,21 @@
         </div>
         <div id="study-status" class="study-status"></div>
         <p id="flip-hint" class="muted center">Clica no cartão para o virar</p>
-        <div id="grade-buttons" class="grades" hidden>
-          <button type="button" data-grade="0" class="g0" title="Não te lembraste ou erraste: o cartão volta ainda nesta sessão">Não sabia<small></small></button>
-          <button type="button" data-grade="1" class="g1" title="Acertaste, mas com muito esforço: volta mais cedo">Difícil<small></small></button>
-          <button type="button" data-grade="2" class="g2" title="Acertaste com algum esforço">Bom<small></small></button>
-          <button type="button" data-grade="3" class="g3" title="Acertaste sem esforço: volta mais tarde">Fácil<small></small></button>
+        <div class="grades-dock">
+          <div id="grade-buttons" class="grades" hidden>
+            <button type="button" data-grade="0" class="g0" title="Não te lembraste ou erraste: o cartão volta ainda nesta sessão"><kbd class="key">1</kbd>Não sabia<small></small></button>
+            <button type="button" data-grade="1" class="g1" title="Acertaste, mas com muito esforço: volta mais cedo"><kbd class="key">2</kbd>Difícil<small></small></button>
+            <button type="button" data-grade="2" class="g2" title="Acertaste com algum esforço"><kbd class="key">3</kbd>Bom<small></small></button>
+            <button type="button" data-grade="3" class="g3" title="Acertaste sem esforço: volta mais tarde"><kbd class="key">4</kbd>Fácil<small></small></button>
+          </div>
         </div>
-        <p class="muted small center">Teclas: <kbd>Espaço</kbd> ou clique virar · <kbd>1</kbd>–<kbd>4</kbd> avaliar · <kbd>K</kbd> conhecido / para rever · <kbd>S</kbd> baralhar</p>
+        <p class="muted small center kbd-hint">Teclas: <kbd>Espaço</kbd> virar · <kbd>1</kbd>–<kbd>4</kbd> avaliar · <kbd>K</kbd> conhecido / para rever · <kbd>S</kbd> baralhar</p>
       </div>
+
       <div id="study-done" class="panel summary" hidden>
+        <div class="summary-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>
+        </div>
         <h2 id="study-done-title" class="center">Sessão concluída</h2>
         <p id="study-summary" class="muted center"></p>
         <div class="tiles">
@@ -116,7 +170,9 @@
         <details id="sum-review-list" open><summary></summary><ul class="list"></ul></details>
         <details id="sum-known-list"><summary></summary><ul class="list"></ul></details>
         <div class="row summary-actions">
-          <button type="button" id="btn-restart">Recomeçar</button>
+          <button type="button" id="btn-restart" class="big">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M20 20v-6h-6M5 15a7 7 0 0 0 12.5 3M19 9A7 7 0 0 0 6.5 6"/></svg> Recomeçar
+          </button>
           <button type="button" class="ghost" id="btn-restart-review" hidden></button>
           <button type="button" class="ghost" data-nav="deck">Voltar ao baralho</button>
         </div>

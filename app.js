@@ -148,10 +148,23 @@ function progressBar(s, withLegend) {
 }
 
 /* ---------- Vista: baralhos ---------- */
+function renderHomeStats() {
+  const box = $('#home-stats');
+  box.hidden = state.decks.length === 0;
+  const totals = state.decks.map((d) => deckStats(d.id))
+    .reduce((a, s) => ({ total: a.total + s.total, today: a.today + s.due + s.newToday, known: a.known + s.known }), { total: 0, today: 0, known: 0 });
+  const stat = (value, label, cls = '') => el('div', { className: 'stat ' + cls }, el('strong', { textContent: value }), el('span', { textContent: label }));
+  box.replaceChildren(
+    stat(totals.total, totals.total === 1 ? 'cartão' : 'cartões'),
+    stat(totals.today, 'para hoje', 'accent'),
+    stat(pct(totals.known, totals.total) + '%', 'conhecidos'));
+}
+
 function renderDecks() {
   const list = $('#deck-list');
   list.replaceChildren();
   $('#decks-empty').hidden = state.decks.length > 0;
+  renderHomeStats();
 
   const decks = [...state.decks].sort((a, b) => a.name.localeCompare(b.name, 'pt'));
   for (const deck of decks) {
@@ -160,7 +173,7 @@ function renderDecks() {
       el('span', { className: 'badge due', textContent: `${s.due} pendentes` }),
       el('span', { className: 'badge new', textContent: `${s.new} novos` }),
       el('span', { className: 'badge known', textContent: `${s.known} conhecidos` }),
-      `${s.total} cartões`);
+      el('span', { className: 'badge', textContent: `${s.total} ${s.total === 1 ? 'cartão' : 'cartões'}` }));
     const studyBtn = el('button', { type: 'button', textContent: 'Estudar' });
     studyBtn.addEventListener('click', () => startStudy(deck.id));
     const openBtn = el('button', { type: 'button', className: 'ghost', textContent: 'Abrir' });
@@ -200,7 +213,10 @@ function renderDeck() {
   if (!deck) return renderDecks();
   const s = deckStats(deck.id);
   $('#deck-title').textContent = deck.name;
-  $('#deck-stats').textContent = `${s.total} cartões · ${s.toReview} para rever · ${s.known} conhecidos · ${s.due} pendentes hoje · ${s.new} novos`;
+  $('#deck-stats').replaceChildren(...[
+    [s.total, s.total === 1 ? 'cartão' : 'cartões'], [s.toReview, 'para rever'], [s.known, s.known === 1 ? 'conhecido' : 'conhecidos'],
+    [s.due, s.due === 1 ? 'pendente hoje' : 'pendentes hoje'], [s.new, s.new === 1 ? 'novo' : 'novos'],
+  ].map(([n, label]) => el('span', { className: 'chip' }, el('b', { textContent: n }), ' ' + label)));
   $('#study-hint').textContent = studyHint(s);
   $('#deck-progress').replaceChildren(s.total ? progressBar(s, true) : '');
   $('#opt-shuffle').checked = !!deck.shuffle;
