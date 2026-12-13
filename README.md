@@ -1,0 +1,32 @@
+# Flashcards
+
+App web de flashcards com repetição espaçada. 100% estática (HTML/CSS/JS, sem build nem backend), pensada para o Netlify.
+
+## Funcionalidades
+
+- Baralhos e cartões (criar, editar, apagar, procurar)
+- Estudo com repetição espaçada (SM-2 simplificado): **De novo / Difícil / Bom / Fácil**, com o próximo intervalo visível em cada botão
+- Até 20 cartões novos por sessão + todos os que estão para rever hoje
+- "Rever todos": revisão livre que não mexe no agendamento
+- Atalhos: `Espaço` vira o cartão, `1`–`4` avalia, `Ctrl+Enter` guarda um cartão
+- Importação de CSV (`frente;verso`, aceita `;`, `,` ou tab, com aspas e várias linhas) — ver `exemplo.csv`
+- Backup/restauro em JSON
+- Funciona offline (service worker) e pode ser instalada como app (PWA)
+- Modo escuro automático
+
+## Onde ficam os dados
+
+No `localStorage` do browser. Não há sincronização entre dispositivos e limpar os dados do site apaga tudo — usa **Exportar backup**.
+
+## Deploy no Netlify
+
+1. Netlify → *Add new site* → *Import an existing project* → escolhe este repositório.
+2. Build command: vazio. Publish directory: `.` (já definido em `netlify.toml`).
+
+## Correr localmente
+
+```bash
+python3 -m http.server 8000
+```
+
+Abre http://localhost:8000.

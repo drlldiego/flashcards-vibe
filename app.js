@@ -1,0 +1,454 @@
+'use strict';
+
+/* ---------- Persistência ---------- */
+const STORAGE_KEY = 'flashcards.v1';
+const MIN = 60 * 1000;
+const DAY = 24 * 60 * MIN;
+const NEW_PER_SESSION = 20;
+
+let state = load();
+let currentDeckId = null;
+let editingCardId = null;
+let session = null;
+
+function emptyState() { return { version: 1, decks: [], cards: [] }; }
+
+function isValidState(s) {
+  return s && Array.isArray(s.decks) && Array.isArray(s.cards);
+}
+
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (isValidState(s)) return s;
+  } catch { /* ignora dados corrompidos */ }
+  return emptyState();
+}
+
+function save() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) {
+    alert('Não foi possível guardar os dados (armazenamento cheio ou bloqueado). Exporta um backup.');
+  }
+}
+
+const uid = () => (crypto.randomUUID ? crypto.randomUUID()
+  : Date.now().toString(36) + Math.random().toString(36).slice(2));
+
+/* ---------- Utilitários DOM ---------- */
+const $ = (sel) => document.querySelector(sel);
+
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  Object.assign(node, props);
+  for (const c of children) if (c != null) node.append(c);
+  return node;
+}
+
+function show(view) {
+  for (const v of ['decks', 'deck', 'study']) $('#view-' + v).hidden = v !== view;
+  window.scrollTo(0, 0);
+}
+
+/* ---------- Agendamento (SM-2 simplificado) ---------- */
+// grade: 0 = De novo, 1 = Difícil, 2 = Bom, 3 = Fácil
+function nextState(card, grade, now = Date.now()) {
+  let { interval = 0, ease = 2.5, reps = 0, lapses = 0 } = card;
+
+  if (grade === 0) {
+    if (reps > 0) lapses++;
+    return { interval: 0, ease: Math.max(1.3, ease - 0.2), reps: 0, lapses, due: now + 10 * MIN };
+  }
+
+  if (reps === 0) {
+    interval = [0, 1, 2, 4][grade];
+    if (grade === 1) ease = Math.max(1.3, ease - 0.15);
+  } else if (grade === 1) {
+    interval = Math.max(interval + 1, Math.round(interval * 1.2));
+    ease = Math.max(1.3, ease - 0.15);
+  } else if (grade === 2) {
+    interval = Math.max(interval + 1, Math.round(interval * ease));
+  } else {
+    interval = Math.max(interval + 2, Math.round(interval * ease * 1.3));
+    ease += 0.15;
+  }
+  return { interval, ease, reps: reps + 1, lapses, due: now + interval * DAY };
+}
+
+function formatInterval(card, grade) {
+  if (grade === 0) return '10 min';
+  const d = nextState(card, grade).interval;
+  if (d < 30) return d === 1 ? '1 dia' : `${d} dias`;
+  if (d < 365) { const m = Math.round(d / 30); return m === 1 ? '1 mês' : `${m} meses`; }
+  return `${(d / 365).toFixed(1).replace('.', ',')} anos`;
+}
+
+const isNew = (c) => !c.lastReview;
+
+function endOfToday() {
+  const d = new Date();
+  d.setHours(23, 59, 59, 999);
+  return d.getTime();
+}
+
+function deckCards(deckId) { return state.cards.filter((c) => c.deckId === deckId); }
+
+function deckStats(deckId) {
+  const limit = endOfToday();
+  const cards = deckCards(deckId);
+  const nNew = cards.filter(isNew).length;
+  const due = cards.filter((c) => !isNew(c) && c.due <= limit).length;
+  return { total: cards.length, new: nNew, due, newToday: Math.min(nNew, NEW_PER_SESSION) };
+}
+
+function getDeck(id) { return state.decks.find((d) => d.id === id); }
+function getCard(id) { return state.cards.find((c) => c.id === id); }
+
+/* ---------- Vista: baralhos ---------- */
+function renderDecks() {
+  const list = $('#deck-list');
+  list.replaceChildren();
+  $('#decks-empty').hidden = state.decks.length > 0;
+
+  const decks = [...state.decks].sort((a, b) => a.name.localeCompare(b.name, 'pt'));
+  for (const deck of decks) {
+    const s = deckStats(deck.id);
+    const sub = el('div', { className: 'sub' },
+      el('span', { className: 'badge due', textContent: `${s.due} para rever` }),
+      el('span', { className: 'badge new', textContent: `${s.new} novos` }),
+      `${s.total} cartões`);
+    const studyBtn = el('button', { type: 'button', textContent: 'Estudar', disabled: s.due + s.newToday === 0 });
+    studyBtn.addEventListener('click', () => startStudy(deck.id, false));
+    const openBtn = el('button', { type: 'button', className: 'ghost', textContent: 'Abrir' });
+    openBtn.addEventListener('click', () => openDeck(deck.id));
+
+    list.append(el('li', {},
+      el('div', { className: 'info' }, el('div', { className: 'title', textContent: deck.name }), sub),
+      el('div', { className: 'row' }, openBtn, studyBtn)));
+  }
+  show('decks');
+}
+
+$('#form-deck').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = $('#deck-name').value.trim();
+  if (!name) return;
+  const deck = { id: uid(), name, created: Date.now() };
+  state.decks.push(deck);
+  save();
+  $('#deck-name').value = '';
+  openDeck(deck.id);
+});
+
+/* ---------- Vista: baralho ---------- */
+function openDeck(id) {
+  currentDeckId = id;
+  resetCardForm();
+  $('#card-search').value = '';
+  renderDeck();
+  show('deck');
+}
+
+function renderDeck() {
+  const deck = getDeck(currentDeckId);
+  if (!deck) return renderDecks();
+  const s = deckStats(deck.id);
+  $('#deck-title').textContent = deck.name;
+  $('#deck-stats').textContent = `${s.total} cartões · ${s.due} para rever hoje · ${s.new} novos`;
+  $('#btn-study').disabled = s.due + s.newToday === 0;
+  $('#btn-cram').disabled = s.total === 0;
+  renderCardList();
+}
+
+function describeDue(c) {
+  if (isNew(c)) return 'Novo';
+  const days = Math.ceil((c.due - Date.now()) / DAY);
+  if (c.due <= endOfToday()) return 'Rever hoje';
+  return days === 1 ? 'Rever amanhã' : `Rever em ${days} dias`;
+}
+
+function renderCardList() {
+  const q = $('#card-search').value.trim().toLowerCase();
+  const list = $('#card-list');
+  list.replaceChildren();
+  const cards = deckCards(currentDeckId)
+    .filter((c) => !q || c.front.toLowerCase().includes(q) || c.back.toLowerCase().includes(q))
+    .sort((a, b) => b.created - a.created);
+
+  if (cards.length === 0) {
+    list.append(el('p', { className: 'muted', textContent: q ? 'Nenhum cartão encontrado.' : 'Este baralho ainda não tem cartões.' }));
+    return;
+  }
+  for (const c of cards) {
+    const editBtn = el('button', { type: 'button', className: 'ghost', textContent: 'Editar' });
+    editBtn.addEventListener('click', () => startEdit(c.id));
+    const delBtn = el('button', { type: 'button', className: 'ghost danger', textContent: 'Apagar' });
+    delBtn.addEventListener('click', () => {
+      if (!confirm('Apagar este cartão?')) return;
+      state.cards = state.cards.filter((x) => x.id !== c.id);
+      if (editingCardId === c.id) resetCardForm();
+      save();
+      renderDeck();
+    });
+    list.append(el('li', { className: c.id === editingCardId ? 'editing' : '' },
+      el('div', { className: 'info' },
+        el('div', { className: 'title', textContent: c.front }),
+        el('div', { className: 'sub', textContent: c.back }),
+        el('div', { className: 'sub', textContent: describeDue(c) })),
+      el('div', { className: 'row' }, editBtn, delBtn)));
+  }
+}
+
+$('#card-search').addEventListener('input', renderCardList);
+
+function resetCardForm() {
+  editingCardId = null;
+  $('#form-card').reset();
+  $('#card-form-title').textContent = 'Novo cartão';
+  $('#btn-save-card').textContent = 'Adicionar';
+  $('#btn-cancel-edit').hidden = true;
+}
+
+function startEdit(id) {
+  const c = getCard(id);
+  if (!c) return;
+  editingCardId = id;
+  $('#card-front').value = c.front;
+  $('#card-back').value = c.back;
+  $('#card-form-title').textContent = 'Editar cartão';
+  $('#btn-save-card').textContent = 'Guardar';
+  $('#btn-cancel-edit').hidden = false;
+  renderCardList();
+  $('#form-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  $('#card-front').focus({ preventScroll: true });
+}
+
+function newCard(deckId, front, back) {
+  return { id: uid(), deckId, front, back, created: Date.now(), due: 0, interval: 0, ease: 2.5, reps: 0, lapses: 0, lastReview: null };
+}
+
+$('#form-card').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const front = $('#card-front').value.trim();
+  const back = $('#card-back').value.trim();
+  if (!front || !back) return;
+  if (editingCardId) {
+    const c = getCard(editingCardId);
+    if (c) Object.assign(c, { front, back });
+    resetCardForm();
+  } else {
+    state.cards.push(newCard(currentDeckId, front, back));
+    $('#form-card').reset();
+  }
+  save();
+  renderDeck();
+  $('#card-front').focus();
+});
+
+$('#form-card').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+    e.preventDefault();
+    $('#form-card').requestSubmit();
+  }
+});
+
+$('#btn-cancel-edit').addEventListener('click', () => { resetCardForm(); renderCardList(); });
+
+$('#btn-rename').addEventListener('click', () => {
+  const deck = getDeck(currentDeckId);
+  const name = prompt('Novo nome do baralho:', deck.name);
+  if (name && name.trim()) { deck.name = name.trim().slice(0, 80); save(); renderDeck(); }
+});
+
+$('#btn-delete-deck').addEventListener('click', () => {
+  const deck = getDeck(currentDeckId);
+  const n = deckCards(deck.id).length;
+  if (!confirm(`Apagar o baralho "${deck.name}" e os seus ${n} cartões? Esta ação não pode ser desfeita.`)) return;
+  state.decks = state.decks.filter((d) => d.id !== deck.id);
+  state.cards = state.cards.filter((c) => c.deckId !== deck.id);
+  save();
+  renderDecks();
+});
+
+/* ---------- Importação CSV ---------- */
+function parseDelimited(text) {
+  text = text.replace(/^﻿/, '');
+  const firstLine = text.split(/\r?\n/, 1)[0];
+  const delim = ['\t', ';', ','].map((d) => [d, firstLine.split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const rows = [];
+  let row = [], field = '', quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') { field += '"'; i++; } else quoted = false;
+      } else field += ch;
+    } else if (ch === '"' && field === '') quoted = true;
+    else if (ch === delim) { row.push(field); field = ''; }
+    else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i++;
+      row.push(field); rows.push(row); row = []; field = '';
+    } else field += ch;
+  }
+  if (field !== '' || row.length) { row.push(field); rows.push(row); }
+  return rows;
+}
+
+$('#btn-import-csv').addEventListener('click', () => $('#file-csv').click());
+$('#file-csv').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  const rows = parseDelimited(await file.text());
+  const header = (rows[0]?.[0] || '').trim().toLowerCase();
+  if (['frente', 'front', 'pergunta', 'question'].includes(header)) rows.shift();
+  let added = 0, skipped = 0;
+  for (const r of rows) {
+    const front = (r[0] || '').trim(), back = (r[1] || '').trim();
+    if (front && back) { state.cards.push(newCard(currentDeckId, front, back)); added++; }
+    else if (r.some((f) => f.trim())) skipped++;
+  }
+  save();
+  renderDeck();
+  alert(`${added} cartões importados.` + (skipped ? ` ${skipped} linhas ignoradas (sem frente ou verso).` : ''));
+});
+
+/* ---------- Backup JSON ---------- */
+$('#btn-export').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = el('a', { href: URL.createObjectURL(blob), download: `flashcards-backup-${new Date().toISOString().slice(0, 10)}.json` });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+
+$('#btn-import').addEventListener('click', () => $('#file-backup').click());
+$('#file-backup').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  let data;
+  try { data = JSON.parse(await file.text()); } catch { data = null; }
+  if (!isValidState(data)) { alert('Ficheiro de backup inválido.'); return; }
+  if (!confirm(`O backup tem ${data.decks.length} baralhos e ${data.cards.length} cartões.\nSubstituir TODOS os dados atuais?`)) return;
+  state = data;
+  save();
+  session = null;
+  renderDecks();
+});
+
+/* ---------- Estudo ---------- */
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function startStudy(deckId, cram) {
+  currentDeckId = deckId;
+  const cards = deckCards(deckId);
+  let queue;
+  if (cram) {
+    queue = shuffle(cards.map((c) => c.id));
+  } else {
+    const limit = endOfToday();
+    const due = cards.filter((c) => !isNew(c) && c.due <= limit).sort((a, b) => a.due - b.due);
+    const fresh = cards.filter(isNew).sort((a, b) => a.created - b.created).slice(0, NEW_PER_SESSION);
+    queue = [...due, ...fresh].map((c) => c.id);
+  }
+  if (queue.length === 0) return;
+  session = { deckId, cram, queue, total: queue.length, done: 0, again: 0, flipped: false };
+  $('#study-active').hidden = false;
+  $('#study-done').hidden = true;
+  show('study');
+  showNext();
+}
+
+function showNext() {
+  const card = session && getCard(session.queue[0]);
+  if (!card) {
+    if (session && session.queue.length) { session.queue.shift(); return showNext(); }
+    return finishStudy();
+  }
+  session.flipped = false;
+  $('#study-front').textContent = card.front;
+  $('#study-back').textContent = card.back;
+  $('#study-back').hidden = true;
+  $('#study-sep').hidden = true;
+  $('#btn-flip').hidden = false;
+  $('#grade-buttons').hidden = true;
+  $('#study-progress').textContent = `${session.done} / ${session.total}` + (session.cram ? ' · revisão livre' : '');
+  $('#btn-flip').focus({ preventScroll: true });
+}
+
+function flip() {
+  if (!session || session.flipped) return;
+  session.flipped = true;
+  const card = getCard(session.queue[0]);
+  $('#study-back').hidden = false;
+  $('#study-sep').hidden = false;
+  $('#btn-flip').hidden = true;
+  $('#grade-buttons').hidden = false;
+  for (const b of document.querySelectorAll('#grade-buttons button')) {
+    b.querySelector('small').textContent = session.cram ? '' : formatInterval(card, Number(b.dataset.grade));
+  }
+}
+
+function grade(g) {
+  if (!session || !session.flipped) return;
+  const id = session.queue.shift();
+  const card = getCard(id);
+  if (card && !session.cram) {
+    Object.assign(card, nextState(card, g), { lastReview: Date.now() });
+    save();
+  }
+  if (g === 0) { session.queue.push(id); session.again++; } else session.done++;
+  showNext();
+}
+
+function finishStudy() {
+  $('#study-active').hidden = true;
+  $('#study-done').hidden = false;
+  $('#study-progress').textContent = '';
+  const s = session;
+  $('#study-summary').textContent = s
+    ? `Reviste ${s.done} cartões` + (s.again ? `, com ${s.again} repetições.` : '.') + (s.cram ? ' (Revisão livre: agendamento não alterado.)' : '')
+    : '';
+  session = null;
+}
+
+$('#btn-flip').addEventListener('click', flip);
+$('#grade-buttons').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-grade]');
+  if (b) grade(Number(b.dataset.grade));
+});
+$('#btn-study').addEventListener('click', () => startStudy(currentDeckId, false));
+$('#btn-cram').addEventListener('click', () => startStudy(currentDeckId, true));
+$('#btn-stop').addEventListener('click', () => { session = null; openDeck(currentDeckId); });
+
+document.addEventListener('keydown', (e) => {
+  if ($('#view-study').hidden || !session) return;
+  if (e.target.matches('input, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if ((e.key === ' ' || e.key === 'Enter') && !session.flipped) { e.preventDefault(); flip(); }
+  else if (session.flipped && ['1', '2', '3', '4'].includes(e.key)) { e.preventDefault(); grade(Number(e.key) - 1); }
+});
+
+/* ---------- Navegação ---------- */
+document.addEventListener('click', (e) => {
+  const nav = e.target.closest('[data-nav]');
+  if (!nav) return;
+  if (nav.dataset.nav === 'decks') renderDecks();
+  else if (nav.dataset.nav === 'deck') openDeck(currentDeckId);
+});
+$('#go-home').addEventListener('click', () => { session = null; renderDecks(); });
+
+/* ---------- Arranque ---------- */
+renderDecks();
+if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}

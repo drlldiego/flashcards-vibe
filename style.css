@@ -1,0 +1,67 @@
+:root {
+  --bg: #f6f7fb; --fg: #1d2130; --muted: #6b7280; --panel: #fff; --border: #e3e5ec;
+  --accent: #4f46e5; --accent-fg: #fff; --danger: #dc2626;
+  --g0: #dc2626; --g1: #d97706; --g2: #16a34a; --g3: #2563eb;
+  --radius: 12px;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #11131a; --fg: #e8eaf0; --muted: #9aa0ad; --panel: #1b1e27; --border: #2c303c; --accent: #818cf8; --accent-fg: #11131a; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--fg); }
+main { max-width: 760px; margin: 0 auto; padding: 1rem; }
+h1 { margin: .75rem 0 .25rem; font-size: 1.6rem; word-break: break-word; }
+h2 { margin: 0 0 .75rem; font-size: 1.15rem; }
+[hidden] { display: none !important; }
+
+.topbar { display: flex; justify-content: space-between; align-items: center; gap: .5rem; flex-wrap: wrap;
+  padding: .6rem 1rem; background: var(--panel); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 1; }
+.brand { background: none; border: 0; padding: 0; font-size: 1.2rem; font-weight: 700; color: var(--accent); cursor: pointer; }
+
+.row { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.between { justify-content: space-between; }
+.center { text-align: center; }
+.muted { color: var(--muted); }
+.small { font-size: .85rem; }
+
+button { font: inherit; padding: .55rem 1rem; border-radius: 8px; border: 1px solid var(--accent);
+  background: var(--accent); color: var(--accent-fg); cursor: pointer; }
+button:hover { filter: brightness(1.08); }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.ghost { background: transparent; color: var(--fg); border-color: var(--border); }
+button.danger { color: var(--danger); }
+button.wide { width: 100%; padding: .9rem; font-size: 1.05rem; }
+kbd { font: .75rem ui-monospace, monospace; padding: .05rem .35rem; border: 1px solid currentColor; border-radius: 4px; opacity: .7; }
+
+input, textarea { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--border);
+  border-radius: 8px; padding: .55rem .75rem; width: 100%; }
+#form-deck input { flex: 1; width: auto; min-width: 12rem; }
+textarea { resize: vertical; display: block; margin-top: .25rem; }
+label { display: block; margin-bottom: .75rem; font-weight: 600; font-size: .9rem; }
+
+.panel { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem; margin: 1rem 0; }
+.list { list-style: none; padding: 0; margin: 1rem 0; display: grid; gap: .5rem; }
+.list li { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: .75rem 1rem;
+  display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
+.list .info { min-width: 0; flex: 1; }
+.list .title { font-weight: 600; overflow-wrap: anywhere; }
+.list .sub { color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; white-space: pre-wrap; }
+.badge { display: inline-block; font-size: .75rem; padding: .05rem .5rem; border-radius: 99px; margin-right: .3rem; border: 1px solid var(--border); }
+.badge.due { background: var(--g2); color: #fff; border-color: transparent; }
+.badge.new { background: var(--g3); color: #fff; border-color: transparent; }
+li.editing { outline: 2px solid var(--accent); }
+
+.study-card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+  min-height: 14rem; padding: 2rem 1.5rem; margin: 1rem 0; display: flex; flex-direction: column; justify-content: center;
+  text-align: center; font-size: 1.35rem; white-space: pre-wrap; overflow-wrap: anywhere; box-shadow: 0 2px 10px rgb(0 0 0 / .05); }
+.study-card hr { width: 100%; border: 0; border-top: 1px dashed var(--border); margin: 1.25rem 0; }
+.grades { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; }
+.grades button { display: flex; flex-direction: column; align-items: center; padding: .6rem .25rem; color: #fff; border: 0; }
+.grades small { font-size: .75rem; opacity: .85; min-height: 1em; }
+.g0 { background: var(--g0); } .g1 { background: var(--g1); } .g2 { background: var(--g2); } .g3 { background: var(--g3); }
+
+@media (max-width: 480px) {
+  .list li { flex-direction: column; align-items: stretch; }
+  .study-card { font-size: 1.15rem; min-height: 11rem; padding: 1.5rem 1rem; }
+}
