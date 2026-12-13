@@ -25,8 +25,16 @@ No `localStorage` do browser. Não há sincronização entre dispositivos e limp
 
 ## Correr localmente
 
+Não precisa de servidor: basta abrir o `index.html` no browser (duplo clique).
+
+Se preferires servir por HTTP (por exemplo, para testar o modo offline em `localhost`), usa uma destas opções:
+
 ```bash
-python3 -m http.server 8000
+npx serve .
 ```
 
-Abre http://localhost:8000.
+```bash
+python -m http.server 8000
+```
+
+Os dados guardados em `file://` e em `http://localhost` são independentes (o browser trata-os como sites diferentes).
