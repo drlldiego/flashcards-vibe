@@ -170,6 +170,7 @@ function renderDeck() {
   $('#deck-title').textContent = deck.name;
   $('#deck-stats').textContent = `${s.total} cartões · ${s.toReview} para rever · ${s.known} conhecidos · ${s.due} pendentes hoje · ${s.new} novos`;
   $('#study-hint').textContent = studyHint(s);
+  $('#opt-shuffle').checked = !!deck.shuffle;
   if (s.total > 0) showDeckNotice('');
   for (const b of document.querySelectorAll('#card-filter button')) {
     const n = { all: s.total, review: s.toReview, known: s.known }[b.dataset.filter];
@@ -416,8 +417,9 @@ function startStudy(deckId, mode = 'srs') {
   const all = deckCards(deckId);
   const cards = mode === 'all' ? all : all.filter((c) => !isKnown(c));
   let queue;
+  const byCreated = (a, b) => a.created - b.created;
   if (cram) {
-    queue = shuffle(cards.map((c) => c.id));
+    queue = [...cards].sort(byCreated).map((c) => c.id);
   } else {
     const limit = endOfToday();
     const due = cards.filter((c) => !isNew(c) && c.due <= limit).sort((a, b) => a.due - b.due);
@@ -440,8 +442,9 @@ function startStudy(deckId, mode = 'srs') {
         : 'Não há cartões pendentes para hoje. A mostrar todos os cartões em revisão livre.';
     mode = 'all';
     cram = true;
-    queue = shuffle(all.map((c) => c.id));
+    queue = [...all].sort(byCreated).map((c) => c.id);
   }
+  if (getDeck(deckId).shuffle) shuffle(queue);
   if (cram && !notice) notice = 'Revisão livre: as tuas respostas não alteram as datas de revisão.';
   else if (notice) notice += ' As tuas respostas não alteram as datas de revisão.';
   $('#study-notice').textContent = notice;
@@ -527,6 +530,21 @@ $('#grade-buttons').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-grade]');
   if (b) grade(Number(b.dataset.grade));
 });
+// Baralhar: preferência guardada por baralho + baralhar a meio da sessão.
+$('#opt-shuffle').addEventListener('change', (e) => {
+  getDeck(currentDeckId).shuffle = e.target.checked;
+  save();
+});
+
+function reshuffleSession() {
+  if (!session || session.queue.length < 2) return;
+  shuffle(session.queue);
+  showNext();
+  const p = $('#study-progress');
+  p.textContent += ' · baralhado';
+}
+$('#btn-reshuffle').addEventListener('click', reshuffleSession);
+
 $('#btn-study').addEventListener('click', () => startStudy(currentDeckId, 'srs'));
 $('#btn-drill').addEventListener('click', () => startStudy(currentDeckId, 'drill'));
 $('#btn-cram').addEventListener('click', () => startStudy(currentDeckId, 'all'));
@@ -540,6 +558,7 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault(); flip();
   }
   else if (session.revealed && ['1', '2', '3', '4'].includes(e.key)) { e.preventDefault(); grade(Number(e.key) - 1); }
+  else if (e.key.toLowerCase() === 's') { e.preventDefault(); reshuffleSession(); }
   else if (e.key.toLowerCase() === 'k') {
     const card = getCard(session.queue[0]);
     if (card) { setStatus(card, isKnown(card) ? 'review' : 'known'); renderStudyStatus(); }
